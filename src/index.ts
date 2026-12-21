@@ -301,9 +301,22 @@ function json(status: number, body: unknown) {
   });
 }
 
-function requireBearer(request: Request, token: string) {
+/** Constant-time string comparison (length is not secret here). */
+function safeEqual(a: string, b: string) {
+  const enc = new TextEncoder();
+  const x = enc.encode(a);
+  const y = enc.encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ (y[i % (y.length || 1)] ?? 0);
+  return diff === 0;
+}
+
+export function requireBearer(request: Request, token: string | undefined) {
+  // Fail closed: a missing or blank RUN_KEY must never authorize anything
+  // (otherwise `Authorization: Bearer undefined` would match).
+  if (typeof token !== "string" || token.trim() === "") return false;
   const auth = request.headers.get("authorization") || "";
-  return auth === `Bearer ${token}`;
+  return safeEqual(auth, `Bearer ${token}`);
 }
 
 function parseForceErrorFlag(value: string | null) {

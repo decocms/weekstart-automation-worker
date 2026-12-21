@@ -49,6 +49,39 @@ describe("weekstart worker", () => {
     expect(String(fetchSpy.mock.calls[0]?.[0])).toBe(baseEnv.DISCORD_WEBHOOK_URL);
   });
 
+  it("rejects /run with a wrong bearer token", async () => {
+    const request = new IncomingRequest("https://example.com/run", {
+      method: "POST",
+      headers: { authorization: "Bearer not-the-key" },
+    });
+    const response = await worker.fetch(request, baseEnv);
+
+    expect(response.status).toBe(401);
+  });
+
+  it("rejects /run when RUN_KEY is not configured", async () => {
+    const env = { ...baseEnv, RUN_KEY: undefined } as unknown as Env;
+    for (const header of ["Bearer undefined", "Bearer ", "Bearer", ""]) {
+      const request = new IncomingRequest("https://example.com/run", {
+        method: "POST",
+        headers: header ? { authorization: header } : {},
+      });
+      const response = await worker.fetch(request, env);
+      expect(response.status).toBe(401);
+    }
+  });
+
+  it("rejects /run when RUN_KEY is blank", async () => {
+    const env = { ...baseEnv, RUN_KEY: "" } as Env;
+    const request = new IncomingRequest("https://example.com/run", {
+      method: "POST",
+      headers: { authorization: "Bearer " },
+    });
+    const response = await worker.fetch(request, env);
+
+    expect(response.status).toBe(401);
+  });
+
   it("returns 405 on GET /run to make manual test intent explicit", async () => {
     const request = new IncomingRequest("https://example.com/run", { method: "GET" });
     const response = await worker.fetch(request, baseEnv);
